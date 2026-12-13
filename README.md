@@ -2,7 +2,7 @@
 
 ![Ask "Where can I grow revenue this month?" and get 3 answers: win back quiet regulars, offer customers what they are missing, sell products together](docs/hero.png)
 
-**Ask your sales where to grow, in plain words. Get a straight answer from your own Stripe data.**
+**Ask your sales where to grow, in plain words. Try it on sample sales, then connect a Stripe sandbox.**
 No analyst. No dashboard. Runs on your computer.
 
 > **Where can I grow revenue this month?**
@@ -21,7 +21,7 @@ That answer comes straight from the demo, on sample data for a made-up coffee su
 
 ## Try it on sample data
 
-You need [Node.js](https://nodejs.org) 22 or newer. No accounts, keys or database.
+You need [Node.js](https://nodejs.org) 22.9 or newer. No accounts, keys or database.
 
 ```
 git clone <this repo>
@@ -43,7 +43,7 @@ The sample is a made-up coffee supplier with 30 business customers (cafes, hotel
 1. **Stripe** sends an event each time a customer, product or paid invoice changes.
 2. **Neo4j** stores them as a graph: customers placed orders, orders include products.
 3. **Plain rules** find the money: who went quiet, who is likely to buy more, and what sells together. These are questions about connections, which a graph answers directly.
-4. **AI (optional)** understands any wording and turns the result into a sentence.
+4. **AI (optional)** only interprets your question and explains the answer. The rules choose who to call.
 
 ## The rules, in plain words
 
@@ -55,7 +55,7 @@ The sample is a made-up coffee supplier with 30 business customers (cafes, hotel
 
 All thresholds are in [insights.mjs](insights.mjs).
 
-## Use it with Neo4j and your own Stripe sandbox
+## Use it with Neo4j and a Stripe sandbox
 
 Copy `.env.example` to `.env` and fill in what you use.
 
@@ -65,7 +65,7 @@ Copy `.env.example` to `.env` and fill in what you use.
 
 ## Under the hood
 
-The rules decide. The AI only explains, and it is checked:
+The rules decide who to call. The AI only interprets the question or explains the answer, and it is checked:
 
 - Every number in an AI answer must appear in the data. If not, you get the plain answer instead.
 - Numbers written as words, minus signs and links are rejected.
@@ -74,6 +74,7 @@ The rules decide. The AI only explains, and it is checked:
 ## Limits
 
 - The sample data is made up.
+- It sees only Stripe events sent after you start it. It does not import past history.
 - Refunds and credit notes are not subtracted.
 - One currency at a time (`CURRENCY`, default `usd`). Answers cover the 12 months up to the latest paid invoice.
 - Customers silent for over a year drop out of the window.
