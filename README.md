@@ -1,0 +1,89 @@
+# Ask your business anything
+
+![Ask "Who should I call this week?" and get five names, each with the reason](docs/hero.png)
+
+**Type a question about your sales in plain words. Get a straight answer, with the reason, from your own Stripe data.**
+No analyst. No dashboard. No spreadsheet.
+
+| You ask | You get (sample data) |
+|---|---|
+| Who should I call this week? | 5 names, each with why: win back or sell more |
+| Which customers stopped buying? | 3 regulars went quiet, including your #2 customer, silent for 91 days |
+| Who are my best customers? | Your top 5 by money over the last 12 months |
+| Which products sell together? | Grinder tune-ups and espresso beans: 8 customers buy both |
+| Where can I sell more? | 6 customers who buy one of the pair but not the other |
+
+In the sample, the 3 regulars who quietly stopped ordering were worth $34,240 a year, 17% of all sales.
+
+## Try it in one minute
+
+You need [Node.js](https://nodejs.org) 22 or newer. No accounts, keys or database.
+
+```
+git clone <this repo>
+cd stripe-neo4j-ask-your-business
+npm install
+npm run demo
+```
+
+Ask one question:
+
+```
+npm run ask -- "Which customers stopped buying?"
+```
+
+The sample is a made-up coffee supplier with 30 business customers (cafes, hotels, offices) and one year of orders.
+
+## How it works
+
+1. **Stripe** sends an event each time a customer, product or paid invoice changes.
+2. **Neo4j** stores them as a graph: customers placed orders, orders include products.
+3. **Plain rules** find the answers. "Bought A but never B" and "bought together" are questions about connections, which a graph answers directly.
+4. **AI (optional)** understands any wording and turns the result into a sentence.
+
+The rules decide. The AI only explains, and it is checked:
+
+- Every number in an AI answer must appear in the data. If not, you get the plain answer instead.
+- Numbers written as words, minus signs and links are rejected.
+- An AI-written query must be a single read. Neo4j runs it in a read-only transaction with a 10-second limit and stops at 50 rows, so even a query that slipped past the check cannot change anything.
+
+## The rules, in plain words
+
+- **Stopped buying:** at least 3 orders, then silent for more than twice their usual gap and at least 30 days. A weekly buyer silent for a month is flagged. A quarterly buyer silent for two months is not.
+- **Sells together:** at least 3 customers buy both, at least half of A's buyers also buy B, and that is 30 points more than everyone else.
+- **Sell more:** customers who buy one product of a strong pair but not the other. Quiet customers are left out: the first call to them is about why they stopped.
+- **Who to call:** the 3 biggest quiet customers, then the biggest sell-more chances. 5 at most.
+
+All thresholds are in [insights.mjs](insights.mjs).
+
+## Use it with Neo4j and your own Stripe sandbox
+
+Copy `.env.example` to `.env` and fill in what you use.
+
+- **Neo4j:** [AuraDB Free](https://neo4j.com/product/auradb/) or a local Neo4j 5, empty. Set `NEO4J_URI` and `NEO4J_PASSWORD`, then `npm run demo -- --reset`. The demo checks that Neo4j gives exactly the same answers as the in-memory version.
+- **Any question:** set `OPENROUTER_API_KEY` to ask in any wording, and to ask questions beyond the five. Questions beyond the five also need Neo4j. Some free models log prompts, so use them only with sample data.
+- **Live updates:** `stripe listen --forward-to localhost:4242/webhook`, then `npm run webhook`. Use a sandbox key: a restricted `rk_test_` key with read access to customers, products and invoices is enough. Live-mode events are ignored.
+
+## Limits
+
+- The sample data is made up.
+- Refunds and credit notes are not subtracted.
+- One currency at a time (`CURRENCY`, default `usd`). Answers cover the 12 months up to the latest paid invoice.
+- Customers silent for over a year drop out of the window.
+- "Sells together" compares every pair of products, which suits a catalog of hundreds, not tens of thousands.
+- Customer names reach the AI model. The checks stop invented numbers and links, not every wrong word, so keep the plain answer as the source of truth.
+
+## Tested
+
+`npm test` runs 36 tests. With `NEO4J_ALLOW_RESET=1` they also run on a real Neo4j: same answers as memory, replays change nothing, and the database refuses writes from questions. Planted bugs in the rules and the loader each make a test fail. GitHub Actions runs everything on Node 22 and 24 against Neo4j 5.
+
+| File | What it does |
+|---|---|
+| [ask.mjs](ask.mjs) | Asks a question, routes it, checks the AI |
+| [insights.mjs](insights.mjs) | The rules |
+| [graph.mjs](graph.mjs) | Neo4j writes and read-only queries |
+| [model.mjs](model.mjs) | Stripe events to facts, and the same graph in memory |
+| [webhook.mjs](webhook.mjs), [server.mjs](server.mjs) | Live Stripe updates |
+| [make-fixture.mjs](make-fixture.mjs) | Builds the sample data |
+
+MIT license.

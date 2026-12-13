@@ -1,0 +1,19 @@
+{
+  "name": "stripe-neo4j-ask-your-business",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.9"},
+  "scripts": {
+    "test": "node --test",
+    "fixture": "node make-fixture.mjs",
+    "demo": "node demo.mjs",
+    "ask": "node ask.mjs",
+    "webhook": "node server.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "neo4j-driver": "^6.0.0",
+    "stripe": "^23.0.0"
+  }
+}
