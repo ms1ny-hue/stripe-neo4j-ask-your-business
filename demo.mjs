@@ -1,4 +1,4 @@
-// Asks the five built-in questions about one year of sample Stripe sales for a made-up coffee roaster.
+// Asks the six built-in questions about one year of sample Stripe sales for a made-up coffee supplier.
 // With NEO4J_URI set, it loads the sample events into Neo4j first and asks Neo4j; without it, it runs in memory.
 import './env.mjs';
 import {readFileSync} from 'node:fs';

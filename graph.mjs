@@ -132,7 +132,7 @@ export async function missingProduct(driver, opts, a, b) {
     ORDER BY id`, {...params(opts), a, b});
 }
 
-// For questions outside the five built-in ones: a Cypher query written by the AI model, checked by
+// For questions outside the six built-in ones: a Cypher query written by the AI model, checked by
 // readOnlyCheck in ask.mjs, then run in a read-only transaction with a time limit and a row cap.
 export async function runReadOnly(driver, cypher, maxRows = 50, params = {}) {
   // Rows are streamed in small batches and reading stops at the cap, so a huge result never reaches memory.

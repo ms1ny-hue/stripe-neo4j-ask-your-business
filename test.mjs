@@ -46,7 +46,31 @@ test('upsell and calls: quiet customers are win-backs, not upsells; at most 5 ca
   assert.ok(data.ups.every(u => !quietIds.has(u.id)));
   assert.deepEqual(data.ups.map(u => u.id), ['cus_citylab', 'cus_daily', 'cus_west', 'cus_corner', 'cus_willow', 'cus_sunrise']);
   assert.deepEqual(data.calls.map(c => [c.id, c.why]), [
-    ['cus_harbor', 'win back'], ['cus_maple', 'win back'], ['cus_bright', 'win back'], ['cus_citylab', 'upsell'], ['cus_daily', 'upsell']]);
+    ['cus_harbor', 'win back'], ['cus_maple', 'win back'], ['cus_bright', 'win back'], ['cus_citylab', 'sell more'], ['cus_daily', 'sell more']]);
+});
+
+test('grow: one answer with the three levers, and every figure checks out against the parts', () => {
+  const {text, rows} = answer('grow', data, opts);
+  const total = data.stats.reduce((s, x) => s + x.revenue, 0);
+  assert.equal(total, 20197800);
+  assert.equal(data.quiet.reduce((s, x) => s + x.revenue, 0), 3424000);
+  assert.match(text, /Win back 3 regulars who went quiet\. They spent \$34,240, 17% of your sales\. Harbor Hotel, your #2 customer, has ordered nothing for 91 days\./);
+  assert.match(text, /Offer 6 customers the product they are missing: CityLab Offices \(Espresso beans\), The Daily Grind \(Grinder tune-up\), West End Cafe \(Grinder tune-up\), and 3 more\./);
+  assert.match(text, /Sell Grinder tune-up and Espresso beans together: 80% of customers who buy Grinder tune-up also buy Espresso beans, against 20% of everyone else\./);
+  assert.equal(rows.length, 5);
+});
+
+test('grow: says so plainly when nothing stands out', () => {
+  assert.equal(answer('grow', {stats: [], quiet: [], ups: [], patterns: [], calls: []}, opts).text, 'No clear place to grow revenue stands out in this data.');
+});
+
+test('grow: the AI phrasing sees formatted money and can only repeat real numbers', async () => {
+  const {ai, calls} = fakeAI([{question: 'grow'}, {answer: 'Win back 3 regulars, led by Harbor Hotel: $34,240, 17% of sales.'}]);
+  const r = await ask('Where is my next dollar?', {source: mem, opts, ai, log: () => {}});
+  assert.equal(r.text, 'Win back 3 regulars, led by Harbor Hotel: $34,240, 17% of sales.');
+  assert.match(JSON.stringify(calls[1]), /\$34,240/);
+  const {ai: bad} = fakeAI([{question: 'grow'}, {answer: 'Win back $50,000 from three regulars.'}]);
+  assert.equal((await ask('Where is my next dollar?', {source: mem, opts, ai: bad, log: () => {}})).text, answer('grow', data, opts).text);
 });
 
 test('loader: repeat delivery once, newest name wins even when the older event arrives last, unpaid ignored', () => {
@@ -346,7 +370,10 @@ test('review: mixed-case Stripe IDs sort the same way as Neo4j (by code point)',
 
 test('review: keyword routing does not send product questions to best customers', () => {
   assert.equal(route('What are my top products?'), null);
-  assert.equal(route('How can revenue grow?'), null);
+  assert.equal(route('How can revenue grow?'), 'grow');
+  assert.equal(route('How do I make more money?'), 'grow');
+  assert.equal(route('Who are my best customers by revenue?'), 'best');
+  assert.equal(route('Where can I sell more to existing customers?'), 'upsell');
 });
 
 test('Neo4j review: mixed-case IDs and capped huge queries', {skip: !live && 'set NEO4J_URI and NEO4J_ALLOW_RESET=1'}, async () => {

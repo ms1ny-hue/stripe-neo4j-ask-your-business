@@ -1,6 +1,6 @@
-// Ask a question about your Stripe sales in plain words. Five questions are built in and work offline.
+// Ask a question about your Stripe sales in plain words. Six questions are built in and work offline.
 // With an AI key, the model picks the right question for any wording, and can write a read-only
-// Cypher query for questions outside the five. The model never writes numbers on its own: an answer
+// Cypher query for questions outside the six. The model never writes numbers on its own: an answer
 // that contains a number the data does not contain is rejected and replaced by the plain template.
 import './env.mjs';
 import {readFileSync} from 'node:fs';
@@ -9,14 +9,15 @@ import {buildModel, latestOrder, customerStatsInMemory, productPairsInMemory, mi
 import {bestCustomers, stoppedBuying, boughtTogether, upsell, callList, formatMoney, formatDate, pct, minorUnits} from './insights.mjs';
 
 export const QUESTIONS = {
-  best: {ask: 'Who are my best customers?', match: /\b(best|top|biggest|largest|most valuable|most important)\b(?!.*\b(products?|items?|sellers?)\b)/i},
-  quiet: {ask: 'Which customers stopped buying?', match: /\b(stop|stopped|quiet|lapsed|churn|churned|lost|losing|at risk|haven'?t (ordered|bought))\b/i},
+  grow: {ask: 'Where can I grow revenue this month?', match: /\b(grow|growth|more (money|revenue|sales)|make money|increase (sales|revenue)|next dollar)\b/i},
+  upsell: {ask: 'Which customers are likely to buy more, and what should I offer each?', match: /\b(upsell|up-sell|cross-sell|sell more|buy more|offer|opportunit)\w*/i},
   together: {ask: 'Which products sell together?', match: /\b(together|also buy|also bought|bundle|pairs?|go with|combination)\b/i},
-  upsell: {ask: 'Where can I sell more to existing customers?', match: /\b(upsell|up-sell|cross-sell|sell more|opportunit)\w*/i},
-  calls: {ask: 'Who should I call this week, and why?', match: /\b(call|calls|reach out|contact|follow up|follow-up|this week|who should)\b/i}
+  quiet: {ask: 'Which customers stopped buying?', match: /\b(stop|stopped|quiet|lapsed|churn|churned|lost|losing|at risk|haven'?t (ordered|bought))\b/i},
+  calls: {ask: 'Who should I call this week, and why?', match: /\b(call|calls|reach out|contact|follow up|follow-up|this week|who should)\b/i},
+  best: {ask: 'Who are my best customers?', match: /\b(best|top|biggest|largest|most valuable|most important)\b(?!.*\b(products?|items?|sellers?)\b)/i}
 };
 // Checked in this order, so "who should I call about upsell" goes to calls.
-const ORDER = ['calls', 'quiet', 'upsell', 'together', 'best'];
+const ORDER = ['grow', 'calls', 'quiet', 'upsell', 'together', 'best'];
 
 export function route(question) {
   return ORDER.find(k => QUESTIONS[k].match.test(question)) ?? null;
@@ -36,6 +37,13 @@ export async function gather(source, opts) {
 
 const money = (c, opts) => formatMoney(c, opts.currency);
 
+// The three growth levers in one place: money at stake from quiet regulars, and the strongest pair to sell together.
+export function growth(d) {
+  const total = d.stats.reduce((s, x) => s + x.revenue, 0);
+  const quietRevenue = d.quiet.reduce((s, x) => s + x.revenue, 0);
+  return {quiet: {count: d.quiet.length, revenue: quietRevenue, share: total ? quietRevenue / total : 0}, total, bundle: d.patterns[0] ?? null};
+}
+
 // Plain-English answers, written by rules. These are also the fallback when the AI is off or wrong.
 export function answer(key, d, opts) {
   const period = opts ? `the 12 months to ${formatDate(opts.asOf)}` : '';
@@ -44,10 +52,25 @@ export function answer(key, d, opts) {
     return {rows, text: [`Your top ${rows.length} customers over ${period}:`,
       ...rows.map(r => `${r.rank}. ${r.name}: ${money(r.revenue, opts)} from ${r.orders} orders`)].join('\n')};
   }
+  if (key === 'grow') {
+    const g = growth(d);
+    const parts = [];
+    if (g.quiet.count) parts.push(`Win back ${g.quiet.count} regulars who went quiet. They spent ${money(g.quiet.revenue, opts)}, ${pct(g.quiet.share)} of your sales. ${d.quiet[0].name}, your #${d.quiet[0].rank} customer, has ordered nothing for ${d.quiet[0].silentDays} days.`);
+    if (d.ups.length) parts.push(`Offer ${d.ups.length} customers the product they are missing: ${d.ups.slice(0, 3).map(u => `${u.name} (${u.missing})`).join(', ')}${d.ups.length > 3 ? `, and ${d.ups.length - 3} more` : ''}.`);
+    if (g.bundle) parts.push(`Sell ${g.bundle.aName} and ${g.bundle.bName} together: ${pct(g.bundle.shareWith)} of customers who buy ${g.bundle.aName} also buy ${g.bundle.bName}, against ${pct(g.bundle.shareWithout)} of everyone else.`);
+    if (!parts.length) return {rows: [], text: 'No clear place to grow revenue stands out in this data.'};
+    const rows = [
+      ...(g.quiet.count ? [{winBack: money(g.quiet.revenue, opts), shareOfSales: pct(g.quiet.share), regulars: g.quiet.count, biggest: d.quiet[0].name, rank: d.quiet[0].rank, silentDays: d.quiet[0].silentDays}] : []),
+      ...d.ups.slice(0, 3).map(u => ({name: u.name, revenue: u.revenue, offer: u.missing, buysAlready: u.has, shareWith: u.shareWith})),
+      ...(g.bundle ? [{bundle: `${g.bundle.aName} + ${g.bundle.bName}`, shareWith: g.bundle.shareWith, shareWithout: g.bundle.shareWithout}] : [])
+    ];
+    return {rows, text: [`${parts.length} ways to grow revenue, from ${period}:`, ...parts.map((p, i) => `${i + 1}. ${p}`)].join('\n')};
+  }
   if (key === 'quiet') {
     const rows = d.quiet;
     if (!rows.length) return {rows, text: 'No regular customer has gone quiet.'};
-    return {rows, text: [`${rows.length} regular customers have gone quiet (silent for more than twice their usual gap):`,
+    const g = growth(d);
+    return {rows, text: [`${rows.length} regular customers have gone quiet. They spent ${money(g.quiet.revenue, opts)} in ${period}, ${pct(g.quiet.share)} of your sales:`,
       ...rows.map(r => `- ${r.name}, your #${r.rank} customer (${money(r.revenue, opts)} in ${period}): usually orders every ${r.usualGapDays} days, nothing for ${r.silentDays} days.`)].join('\n')};
   }
   if (key === 'together') {
@@ -59,8 +82,8 @@ export function answer(key, d, opts) {
   if (key === 'upsell') {
     const rows = d.ups;
     if (!rows.length) return {rows, text: 'No clear upsell opportunity in this data.'};
-    return {rows, text: [`${rows.length} customers buy one product of a strong pair but not the other:`,
-      ...rows.map(r => `- ${r.name} (${money(r.revenue, opts)}): buys ${r.has}, not ${r.missing}. ${pct(r.shareWith)} of customers who buy ${r.has} also buy ${r.missing}.`)].join('\n')};
+    return {rows, text: [`${rows.length} customers are likely to buy more. Each buys one product of a strong pair but not the other:`,
+      ...rows.map(r => `- ${r.name} (${money(r.revenue, opts)} a year): offer ${r.missing}. ${pct(r.shareWith)} of customers who buy ${r.has} also buy ${r.missing}.`)].join('\n')};
   }
   if (key === 'calls') {
     const rows = d.calls;
@@ -163,7 +186,7 @@ export async function ask(question, {source, opts, ai, runCypher, log = console.
     if (!runCypher) return {via, text: 'That question needs a live Neo4j database (set NEO4J_URI).', rows: []};
     let rows;
     try { rows = await runCypher(cypher, {currency: opts.currency, unit: minorUnits(opts.currency)}); }
-    catch (e) { log(`Query failed (${e.message}).`); return {via, cypher, rows: [], text: "I couldn't answer that from the data. Try one of the five questions, or rephrase."}; }
+    catch (e) { log(`Query failed (${e.message}).`); return {via, cypher, rows: [], text: "I couldn't answer that from the data. Try one of the six questions, or rephrase."}; }
     if (!rows.length) return {via, cypher, rows, text: 'Nothing in the data matches that question.'};
     let text;
     try { text = await phrase(question, rows, ai); }

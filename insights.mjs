@@ -73,8 +73,8 @@ export function callList(quiet, ups, currency = 'usd', limit = 5) {
   const calls = [
     ...quiet.slice(0, 3).map(q => ({id: q.id, name: q.name, revenue: q.revenue, why: 'win back',
       reason: `${formatMoney(q.revenue, currency)} in the last 12 months, usually orders every ${q.usualGapDays} days, silent for ${q.silentDays} days.`})),
-    ...ups.map(u => ({id: u.id, name: u.name, revenue: u.revenue, why: 'upsell',
-      reason: `Buys ${u.has} but not ${u.missing}. ${pct(u.shareWith)} of customers who buy ${u.has} also buy ${u.missing}.`}))
+    ...ups.map(u => ({id: u.id, name: u.name, revenue: u.revenue, why: 'sell more',
+      reason: `Offer ${u.missing}. ${pct(u.shareWith)} of customers who buy ${u.has} also buy it, and this customer buys ${u.has} already.`}))
   ];
   return calls.slice(0, limit);
 }
