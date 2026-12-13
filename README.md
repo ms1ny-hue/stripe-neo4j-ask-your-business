@@ -1,9 +1,9 @@
-# Ask your business anything
+# Ask your sales where to grow
 
 ![Ask "Where can I grow revenue this month?" and get 3 answers: win back quiet regulars, offer customers what they are missing, sell products together](docs/hero.png)
 
 **Ask your sales where to grow, in plain words. Get a straight answer from your own Stripe data.**
-No analyst. No dashboard. No code.
+No analyst. No dashboard. Runs on your computer.
 
 > **Where can I grow revenue this month?**
 >
@@ -19,7 +19,7 @@ That answer comes straight from the demo, on sample data for a made-up coffee su
 - Who should I call this week, and why?
 - Who are my best customers?
 
-## Try it in one minute
+## Try it on sample data
 
 You need [Node.js](https://nodejs.org) 22 or newer. No accounts, keys or database.
 
