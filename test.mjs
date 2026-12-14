@@ -267,6 +267,18 @@ test('Neo4j: same answers as memory, replays change nothing, and the database re
     const asOf = await g.latestOrder(driver);
     assert.equal(asOf, mem.asOf);
     assert.deepEqual(await gather(source, {...opts, asOf}), data);
+    // The pasteable lesson queries in docs/cypher give the same answers as the rules.
+    const cy = f => readFileSync(new URL('./docs/cypher/' + f, import.meta.url), 'utf8');
+    const stopped = await g.runReadOnly(driver, cy('stopped-buying.cypher'));
+    assert.deepEqual(stopped.map(r => [r.id, r.spent * 100, r.usualGapDays, r.silentDays]),
+      data.quiet.map(q => [q.id, q.revenue, q.usualGapDays, q.silentDays]));
+    // Harbor Hotel (monthly, silent 91 days) is flagged; Lakeside (quarterly, silent 60) and Pine Ridge (every 45 days, silent 50) are not.
+    const flagged = new Set(stopped.map(r => r.id));
+    assert.ok(flagged.has('cus_harbor'));
+    for (const slower of ['cus_lakeside', 'cus_pine']) assert.ok(!flagged.has(slower), slower);
+    const basket = await g.runReadOnly(driver, cy('basket-history.cypher'));
+    assert.deepEqual([basket.length, basket[0].paid, basket.at(-1).paid, basket.at(-1).total, basket.at(-1).items.length],
+      [10, '2025-12-08', '2026-08-31', 2126, 5]);
     const again = await g.loadEvents(driver, events);
     assert.equal(again.applied, 0);
     assert.deepEqual(await gather(source, {...opts, asOf}), data);
