@@ -94,4 +94,4 @@ The rules decide who to call. The AI only interprets the question or explains th
 | [webhook.mjs](webhook.mjs), [server.mjs](server.mjs) | Live Stripe updates |
 | [make-fixture.mjs](make-fixture.mjs) | Builds the sample data |
 
-MIT license.
+Built by Michael Stanat at [Agentic Finance HQ](https://agenticfinancehq.com). MIT license.
