@@ -5,6 +5,8 @@
 **Ask your sales where to grow, in plain words. Try it on sample sales, then connect a Stripe sandbox.**
 No analyst. No dashboard. Runs on your computer.
 
+Walkthrough and sample output: [Agentic Finance on Substack](https://agenticfinancehq.substack.com/p/your-sales-data-already-knows-where) · [Agentic Finance HQ](https://agenticfinancehq.com)
+
 > **Where can I grow revenue this month?**
 >
 > 1. Win back 3 regulars who went quiet. They spent $34,240, 17% of your sales. Harbor Hotel, your #2 customer, has ordered nothing for 91 days.
@@ -24,7 +26,7 @@ That answer comes straight from the demo, on sample data for a made-up coffee su
 You need [Node.js](https://nodejs.org) 22.9 or newer. No accounts, keys or database.
 
 ```
-git clone <this repo>
+git clone https://github.com/ms1ny-hue/stripe-neo4j-ask-your-business.git
 cd stripe-neo4j-ask-your-business
 npm install
 npm run demo
